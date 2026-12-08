@@ -28,6 +28,11 @@ export async function resolvePageJwt(c: Context): Promise<string | undefined> {
   return getCookie(c, LANDING_AUTH_COOKIE) || undefined;
 }
 
+/** Paths that must reach the HTML handler that injects the page scripts. */
+export function isSpaIndexPath(path: string): boolean {
+  return path === "/" || path === "/index.html";
+}
+
 /**
  * Inline script that exposes the JWT as `window.__JWT_FROM_COOKIE__`.
  * `<` is escaped so a tampered cookie value cannot close the script tag.

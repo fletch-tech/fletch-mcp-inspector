@@ -6,7 +6,8 @@ vi.mock("../jwt.js", () => ({
   validateJwt: (token: string) => validateJwt(token),
 }));
 
-const { pageJwtScript, resolvePageJwt } = await import("../page-jwt.js");
+const { isSpaIndexPath, pageJwtScript, resolvePageJwt } =
+  await import("../page-jwt.js");
 
 function appResolving() {
   const app = new Hono();
@@ -37,7 +38,9 @@ describe("resolvePageJwt", () => {
   it("prefers the portal session over an older landing cookie", async () => {
     validateJwt.mockResolvedValue({ valid: true, claims: {} });
     expect(
-      await resolveWithCookie("auth_token=old.jwt.sig; access_token=new.jwt.sig"),
+      await resolveWithCookie(
+        "auth_token=old.jwt.sig; access_token=new.jwt.sig",
+      ),
     ).toBe("new.jwt.sig");
   });
 
@@ -45,7 +48,9 @@ describe("resolvePageJwt", () => {
     validateJwt.mockResolvedValue({ valid: false, error: "bad signature" });
     expect(await resolveWithCookie("access_token=forged.jwt.sig")).toBeNull();
     expect(
-      await resolveWithCookie("access_token=forged.jwt.sig; auth_token=landing.jwt.sig"),
+      await resolveWithCookie(
+        "access_token=forged.jwt.sig; auth_token=landing.jwt.sig",
+      ),
     ).toBe("landing.jwt.sig");
   });
 
@@ -61,9 +66,22 @@ describe("resolvePageJwt", () => {
   });
 });
 
+describe("isSpaIndexPath", () => {
+  it("routes the document root to the injecting HTML handler", () => {
+    expect(isSpaIndexPath("/")).toBe(true);
+    expect(isSpaIndexPath("/index.html")).toBe(true);
+  });
+
+  it("leaves static files and deep links alone", () => {
+    expect(isSpaIndexPath("/favicon.ico")).toBe(false);
+    expect(isSpaIndexPath("/servers")).toBe(false);
+    expect(isSpaIndexPath("/assets/index.html")).toBe(false);
+  });
+});
+
 describe("pageJwtScript", () => {
   it("escapes characters that could close the script tag", () => {
-    const script = pageJwtScript('a</script><script>alert(1)</script>');
+    const script = pageJwtScript("a</script><script>alert(1)</script>");
     expect(script).not.toContain("</script><script>");
     expect(script).toBe(
       '<script>window.__JWT_FROM_COOKIE__="a\\u003c/script>\\u003cscript>alert(1)\\u003c/script>";</script>',

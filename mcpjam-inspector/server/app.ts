@@ -32,7 +32,11 @@ import { HOSTED_MODE, ALLOWED_HOSTS, corsOriginCheck } from "./config.js";
 import { inAppBrowserMiddleware } from "./middleware/in-app-browser.js";
 import path from "path";
 import { validateJwt } from "./auth/jwt.js";
-import { pageJwtScript, resolvePageJwt } from "./auth/page-jwt.js";
+import {
+  isSpaIndexPath,
+  pageJwtScript,
+  resolvePageJwt,
+} from "./auth/page-jwt.js";
 
 // Security imports
 import {
@@ -456,7 +460,12 @@ export async function createHonoApp() {
 
     // Serve all static files from client root (images, svgs, etc.)
     // This handles files like /mcp_jam_light.png, /favicon.ico, etc.
-    app.use("/*", serveStatic({ root }));
+    // "/" and "/index.html" skip it: serveStatic would return the raw
+    // index.html and bypass the script injection in the SPA fallback below.
+    const serveClientFiles = serveStatic({ root });
+    app.use("/*", (c, next) =>
+      isSpaIndexPath(c.req.path) ? next() : serveClientFiles(c, next),
+    );
 
     // For HTML pages, inject the session token (only for localhost requests)
     app.get("/*", async (c) => {

@@ -156,7 +156,11 @@ import {
   corsOriginCheck,
 } from "./config";
 import { validateJwt } from "./auth/jwt";
-import { pageJwtScript, resolvePageJwt } from "./auth/page-jwt";
+import {
+  isSpaIndexPath,
+  pageJwtScript,
+  resolvePageJwt,
+} from "./auth/page-jwt";
 import "./types/hono"; // Type extensions
 import { initXAAIdpKeyPair, setXaaIdpLogger } from "@mcpjam/sdk";
 
@@ -617,7 +621,12 @@ if (process.env.NODE_ENV === "production") {
 
   // Serve all static files from client root (images, svgs, etc.)
   // This handles files like /mcp_jam_light.png, /favicon.ico, etc.
-  app.use("/*", serveStatic({ root: clientRoot }));
+  // "/" and "/index.html" skip it: serveStatic would return the raw
+  // index.html and bypass the script injection in the SPA fallback below.
+  const serveClientFiles = serveStatic({ root: clientRoot });
+  app.use("/*", (c, next) =>
+    isSpaIndexPath(c.req.path) ? next() : serveClientFiles(c, next)
+  );
 
   // SPA fallback - serve index.html with token injection for non-API routes
   app.get("*", async (c) => {
