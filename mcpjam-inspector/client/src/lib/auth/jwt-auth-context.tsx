@@ -170,14 +170,42 @@ function decodeTokenParam(tokenParam: string): string {
   }
 }
 
+function stripTokenParamFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  params.delete(TOKEN_QUERY_PARAM);
+  const searchPart = params.toString();
+  let hashPart = window.location.hash;
+  if (hashPart && hashPart.includes("token=")) {
+    const hashIdx = hashPart.indexOf("?");
+    if (hashIdx !== -1) {
+      const hashParams = new URLSearchParams(hashPart.slice(hashIdx));
+      hashParams.delete(TOKEN_QUERY_PARAM);
+      const hashRest = hashParams.toString();
+      hashPart =
+        hashPart.slice(0, hashIdx) + (hashRest ? `?${hashRest}` : "");
+    }
+  }
+  const newUrl =
+    window.location.pathname +
+    (searchPart ? `?${searchPart}` : "") +
+    hashPart;
+  window.history.replaceState({}, "", newUrl);
+}
+
 /**
  * Read `?token=<base64(jwt)>` from the URL, decode, validate, store,
  * then strip the param from the URL to avoid leaking it in history/logs.
+ * The param is stripped even when the token is rejected.
+ *
+ * Call before Sentry initializes: once its history instrumentation is
+ * installed, the `replaceState` is recorded as a navigation breadcrumb whose
+ * `from` still contains the token.
  */
-function consumeTokenFromUrl(): string | null {
+export function consumeTokenFromUrl(): string | null {
   if (typeof window === "undefined") return null;
   const tokenParam = getTokenParamFromLocation();
   if (!tokenParam) return null;
+  stripTokenParamFromUrl();
 
   const rawJwt = decodeTokenParam(tokenParam);
   const claims = decodeJwtPayload(rawJwt);
@@ -200,27 +228,6 @@ function consumeTokenFromUrl(): string | null {
   }
 
   storeToken(rawJwt);
-
-  const params = new URLSearchParams(window.location.search);
-  params.delete(TOKEN_QUERY_PARAM);
-  const searchPart = params.toString();
-  let hashPart = window.location.hash;
-  if (hashPart && hashPart.includes("token=")) {
-    const hashIdx = hashPart.indexOf("?");
-    if (hashIdx !== -1) {
-      const hashParams = new URLSearchParams(hashPart.slice(hashIdx));
-      hashParams.delete(TOKEN_QUERY_PARAM);
-      const hashRest = hashParams.toString();
-      hashPart =
-        hashPart.slice(0, hashIdx) + (hashRest ? `?${hashRest}` : "");
-    }
-  }
-  const newUrl =
-    window.location.pathname +
-    (searchPart ? `?${searchPart}` : "") +
-    hashPart;
-  window.history.replaceState({}, "", newUrl);
-
   return rawJwt;
 }
 

@@ -31,8 +31,8 @@ import { inspectorCommandBus } from "./services/inspector-command-bus.js";
 import { HOSTED_MODE, ALLOWED_HOSTS, corsOriginCheck } from "./config.js";
 import { inAppBrowserMiddleware } from "./middleware/in-app-browser.js";
 import path from "path";
-import { getCookie } from "hono/cookie";
 import { validateJwt } from "./auth/jwt.js";
+import { pageJwtScript, resolvePageJwt } from "./auth/page-jwt.js";
 
 // Security imports
 import {
@@ -494,12 +494,11 @@ export async function createHonoApp() {
           html = html.replace("</head>", `${runtimeConfigScript}</head>`);
         }
 
-        // Fletch: if user landed via /auth/landing?token=..., inject JWT for client localStorage.
+        // Fletch: hand the portal session (or /auth/landing cookie) JWT to the client.
         if (isAllowedHost(host, ALLOWED_HOSTS, HOSTED_MODE)) {
-          const authCookie = getCookie(c, "auth_token");
-          if (authCookie) {
-            const jwtScript = `<script>window.__JWT_FROM_COOKIE__=${JSON.stringify(authCookie)};</script>`;
-            html = html.replace("</head>", `${jwtScript}</head>`);
+          const pageJwt = await resolvePageJwt(c);
+          if (pageJwt) {
+            html = html.replace("</head>", `${pageJwtScript(pageJwt)}</head>`);
           }
         }
 

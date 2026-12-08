@@ -1,6 +1,11 @@
+import { scrubBreadcrumb, scrubEvent } from "./sentry-scrub";
+
 const baseSentryConfig = {
   environment: process.env.NODE_ENV === "production" ? "prod" : "dev",
   sendDefaultPii: false,
+  beforeBreadcrumb: scrubBreadcrumb,
+  beforeSend: scrubEvent,
+  beforeSendTransaction: scrubEvent,
   tracesSampleRate: 0.1,
   tracePropagationTargets: [
     "localhost",

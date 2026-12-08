@@ -155,8 +155,8 @@ import {
   CANIUSE_LANDING_HOSTS,
   corsOriginCheck,
 } from "./config";
-import { getCookie } from "hono/cookie";
 import { validateJwt } from "./auth/jwt";
+import { pageJwtScript, resolvePageJwt } from "./auth/page-jwt";
 import "./types/hono"; // Type extensions
 import { initXAAIdpKeyPair, setXaaIdpLogger } from "@mcpjam/sdk";
 
@@ -668,12 +668,14 @@ if (process.env.NODE_ENV === "production") {
         );
       }
 
-      // Fletch: inject JWT from /auth/landing cookie for client localStorage.
+      // Fletch: hand the portal session (or /auth/landing cookie) JWT to the client.
       if (isAllowedHost(host, ALLOWED_HOSTS, HOSTED_MODE)) {
-        const authCookie = getCookie(c, "auth_token");
-        if (authCookie) {
-          const jwtScript = `<script>window.__JWT_FROM_COOKIE__=${JSON.stringify(authCookie)};</script>`;
-          htmlContent = htmlContent.replace("</head>", `${jwtScript}</head>`);
+        const pageJwt = await resolvePageJwt(c);
+        if (pageJwt) {
+          htmlContent = htmlContent.replace(
+            "</head>",
+            `${pageJwtScript(pageJwt)}</head>`
+          );
         }
       }
 

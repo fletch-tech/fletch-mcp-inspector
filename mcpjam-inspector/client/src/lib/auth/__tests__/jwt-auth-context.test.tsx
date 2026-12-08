@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import React from "react";
 import {
+  consumeTokenFromUrl,
   JwtAuthProvider,
   useAuth,
   useConvexJwtAuth,
@@ -218,6 +219,22 @@ describe("jwt-auth-context", () => {
       expect(window.location.search).toContain("foo=bar");
       expect(window.location.search).toContain("baz=qux");
       expect(window.location.search).not.toContain("token=");
+    });
+
+    it("strips a rejected token from the URL", () => {
+      const token = fakeJwt(expiredClaims());
+      window.history.replaceState({}, "", `/?token=${token}`);
+      expect(consumeTokenFromUrl()).toBeNull();
+      expect(window.location.search).toBe("");
+    });
+
+    it("keeps the user signed in when the token was consumed before mount", () => {
+      const token = fakeJwt(validClaims());
+      window.history.replaceState({}, "", `/?token=${btoa(token)}`);
+      expect(consumeTokenFromUrl()).toBe(token);
+      expect(window.location.search).toBe("");
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      expect(result.current.user?.email).toBe("alice@example.com");
     });
   });
 

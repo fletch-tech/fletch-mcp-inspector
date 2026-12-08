@@ -26,9 +26,13 @@ import {
 import { useEnsureDbUser } from "./hooks/useEnsureDbUser";
 import { DbUserReadyProvider } from "./contexts/db-user-ready-context";
 import {
+  consumeTokenFromUrl,
   JwtAuthProvider,
   useConvexJwtAuth,
 } from "./lib/auth/jwt-auth-context.js";
+
+// Must run before Sentry so the handoff token never reaches its breadcrumbs.
+consumeTokenFromUrl();
 
 // Initialize Sentry before React mounts
 initSentry();
